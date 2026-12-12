@@ -223,7 +223,7 @@ export default function PerfilScreen() {
         onChange={setGrupo}
         options={grupos.map((item) => ({
           id: String(item.id_grupo_cotizacion),
-          label: item.nombre,
+          label: item.descripcion,
         }))}
       />
       <AppInput

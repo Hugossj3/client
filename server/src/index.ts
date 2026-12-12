@@ -5,15 +5,20 @@ import { seedCalculoData } from './seed.js';
 
 const port = Number(process.env.PORT ?? 3000);
 
-async function start() {
-  await pool.query('SELECT 1');
-  await seedCalculoData();
-  app.listen(port, () => {
-    console.log(`API salarioapp escuchando en http://localhost:${port}`);
-  });
+app.listen(port, '0.0.0.0', () => {
+  console.log(`API salarioapp escuchando en el puerto ${port}`);
+});
+
+async function initializeDatabase() {
+  try {
+    await pool.query('SELECT 1');
+    await seedCalculoData();
+  } catch (error) {
+    console.error(
+      'No se pudo conectar a MySQL. La API sigue activa, pero los endpoints que usan la base de datos fallarán; el cálculo rápido está disponible.',
+      error,
+    );
+  }
 }
 
-start().catch((error) => {
-  console.error('No se pudo iniciar la API. Revisa la conexión a MySQL.', error);
-  process.exit(1);
-});
+void initializeDatabase();

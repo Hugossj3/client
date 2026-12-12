@@ -4,7 +4,7 @@ import { AppScreen } from '@/components/ui/AppScreen';
 import { AppText } from '@/components/ui/AppText';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { useSettings } from '@/context/SettingsContext';
-import { API_URL } from '@/lib/api';
+import { getApiBaseUrl } from '@/lib/api';
 import type { FontSizeId } from '@/constants/theme';
 
 export default function AjustesScreen() {
@@ -51,7 +51,7 @@ export default function AjustesScreen() {
       <AppText variant="muted">
         Texto de ejemplo con el tamaño elegido. Debe leerse bien en el móvil y en la web.
       </AppText>
-      <AppText variant="muted">API: {API_URL}</AppText>
+      <AppText variant="muted">API: {getApiBaseUrl()}</AppText>
     </AppScreen>
   );
 }
