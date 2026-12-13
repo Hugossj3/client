@@ -18,9 +18,10 @@
       }
     },
     "android": {
+      "package": "com.salarioapp.app",
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/flyMoney.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true
@@ -44,6 +45,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "851aaf64-7e25-4253-a19b-0e58ea534968"
+      }
     }
   }
 }
