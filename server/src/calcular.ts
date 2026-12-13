@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { authRequired } from './auth-middleware.js';
-import { query } from './db.js';
+import { insertWithId, query, withTransaction } from './db.js';
 
 const router = Router();
 
@@ -140,22 +140,19 @@ async function ensureContrato(idUsuario: number, idTipoContrato?: number) {
   }
 
   const hoy = new Date().toISOString().slice(0, 10);
-  const created = await query<ResultSetHeader>(
-    `INSERT INTO contratos
-      (id_usuario, id_tipo_contrato, id_tipo_jornada, id_grupo_cotizacion, fecha_inicio, porcentaje_jornada)
-     VALUES
-      (:idUsuario, :tipo, :jornada, :grupo, :hoy, 100)`,
-    {
-      idUsuario,
-      tipo: tipo.id_tipo_contrato,
-      jornada: jornada.id_tipo_jornada,
-      grupo: grupo.id_grupo_cotizacion,
-      hoy,
-    },
+  const idContrato = await withTransaction((conn) =>
+    insertWithId(conn, 'contratos', 'id_contrato', {
+      id_usuario: idUsuario,
+      id_tipo_contrato: tipo.id_tipo_contrato,
+      id_tipo_jornada: jornada.id_tipo_jornada,
+      id_grupo_cotizacion: grupo.id_grupo_cotizacion,
+      fecha_inicio: hoy,
+      porcentaje_jornada: 100,
+    }),
   );
 
   return {
-    id_contrato: created.insertId,
+    id_contrato: idContrato,
     id_tipo_contrato: tipo.id_tipo_contrato,
     porcentaje_jornada: 100,
     tipo_contrato: tipo.nombre,
@@ -356,97 +353,92 @@ async function guardarNomina(
   const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).toISOString().slice(0, 10);
   const ids = await conceptoIds();
 
-  let nominaId = idNomina;
-  if (nominaId) {
-    const own = await query<RowDataPacket[]>(
-      'SELECT id_nomina FROM nominas WHERE id_nomina = :id AND id_usuario = :idUsuario LIMIT 1',
-      { id: nominaId, idUsuario },
-    );
-    if (!own.length) {
-      throw Object.assign(new Error('No puedes modificar este cálculo'), { status: 403 });
+  return withTransaction(async (conn) => {
+    let nominaId = idNomina;
+    if (nominaId) {
+      const [own] = await conn.query<RowDataPacket[]>(
+        'SELECT id_nomina FROM nominas WHERE id_nomina = :id AND id_usuario = :idUsuario LIMIT 1',
+        { id: nominaId, idUsuario },
+      );
+      if (!own.length) {
+        throw Object.assign(new Error('No puedes modificar este cálculo'), { status: 403 });
+      }
+      await conn.query(
+        `UPDATE nominas
+         SET id_contrato = :idContrato,
+             fecha_inicio_periodo = :inicio,
+             fecha_fin_periodo = :fin,
+             tipo_paga = :tipo,
+             numero_pagas_extra = :extras,
+             prorrateadas = :prorrateadas,
+             estado = 'calculada',
+             total_devengado = :bruto,
+             total_deducciones = :deducciones,
+             salario_neto = :neto
+         WHERE id_nomina = :id`,
+        {
+          id: nominaId,
+          idContrato: calculo.contrato.id_contrato,
+          inicio,
+          fin,
+          tipo,
+          extras: calculo.numero_pagas_extra,
+          prorrateadas: calculo.prorrateadas,
+          bruto: calculo.bruto,
+          deducciones: calculo.total_deducciones,
+          neto: calculo.neto,
+        },
+      );
+      await conn.query('DELETE FROM nomina_conceptos WHERE id_nomina = :id', { id: nominaId });
+      await conn.query('DELETE FROM deducciones WHERE id_nomina = :id', { id: nominaId });
+    } else {
+      nominaId = await insertWithId(conn, 'nominas', 'id_nomina', {
+        id_usuario: idUsuario,
+        id_contrato: calculo.contrato.id_contrato,
+        fecha_inicio_periodo: inicio,
+        fecha_fin_periodo: fin,
+        tipo_paga: tipo,
+        numero_pagas_extra: calculo.numero_pagas_extra,
+        prorrateadas: calculo.prorrateadas,
+        estado: 'calculada',
+        total_devengado: calculo.bruto,
+        total_deducciones: calculo.total_deducciones,
+        salario_neto: calculo.neto,
+      });
     }
-    await query(
-      `UPDATE nominas
-       SET id_contrato = :idContrato,
-           fecha_inicio_periodo = :inicio,
-           fecha_fin_periodo = :fin,
-           tipo_paga = :tipo,
-           numero_pagas_extra = :extras,
-           prorrateadas = :prorrateadas,
-           estado = 'calculada',
-           total_devengado = :bruto,
-           total_deducciones = :deducciones,
-           salario_neto = :neto
-       WHERE id_nomina = :id`,
-      {
-        id: nominaId,
-        idContrato: calculo.contrato.id_contrato,
-        inicio,
-        fin,
-        tipo,
-        extras: calculo.numero_pagas_extra,
-        prorrateadas: calculo.prorrateadas,
-        bruto: calculo.bruto,
-        deducciones: calculo.total_deducciones,
-        neto: calculo.neto,
-      },
-    );
-    await query('DELETE FROM nomina_conceptos WHERE id_nomina = :id', { id: nominaId });
-    await query('DELETE FROM deducciones WHERE id_nomina = :id', { id: nominaId });
-  } else {
-    const result = await query<ResultSetHeader>(
-      `INSERT INTO nominas
-        (id_usuario, id_contrato, fecha_inicio_periodo, fecha_fin_periodo, tipo_paga,
-         numero_pagas_extra, prorrateadas, estado, total_devengado, total_deducciones, salario_neto)
-       VALUES
-        (:idUsuario, :idContrato, :inicio, :fin, :tipo,
-         :extras, :prorrateadas, 'calculada', :bruto, :deducciones, :neto)`,
-      {
-        idUsuario,
-        idContrato: calculo.contrato.id_contrato,
-        inicio,
-        fin,
-        tipo,
-        extras: calculo.numero_pagas_extra,
-        prorrateadas: calculo.prorrateadas,
-        bruto: calculo.bruto,
-        deducciones: calculo.total_deducciones,
-        neto: calculo.neto,
-      },
-    );
-    nominaId = result.insertId;
-  }
 
-  async function addConcepto(tipoConcepto: string, cantidad: number, importe: number) {
-    const idConcepto = ids[tipoConcepto];
-    if (!idConcepto) return;
-    if (importe <= 0 && tipoConcepto !== 'salario_base') return;
-    await query(
-      `INSERT INTO nomina_conceptos (id_nomina, id_concepto_retributivo, cantidad, importe)
-       VALUES (:idNomina, :idConcepto, :cantidad, :importe)`,
-      { idNomina: nominaId, idConcepto, cantidad, importe },
-    );
-  }
+    async function addConcepto(tipoConcepto: string, cantidad: number, importe: number) {
+      const idConcepto = ids[tipoConcepto];
+      if (!idConcepto) return;
+      if (importe <= 0 && tipoConcepto !== 'salario_base') return;
+      await insertWithId(conn, 'nomina_conceptos', 'id_nomina_concepto', {
+        id_nomina: nominaId,
+        id_concepto_retributivo: idConcepto,
+        cantidad,
+        importe,
+      });
+    }
 
-  await addConcepto('salario_base', calculo.horas || 1, calculo.salario_base);
-  await addConcepto('complemento', 1, calculo.complementos);
-  await addConcepto('paga_extra', 1, calculo.pagas_extra);
+    await addConcepto('salario_base', calculo.horas || 1, calculo.salario_base);
+    await addConcepto('complemento', 1, calculo.complementos);
+    await addConcepto('paga_extra', 1, calculo.pagas_extra);
 
-  await query(
-    `INSERT INTO deducciones (id_nomina, tipo, descripcion, importe)
-     VALUES
-      (:idNomina, 'ss', 'Cotizaciones Seguridad Social (trabajador)', :ss),
-      (:idNomina, 'irpf', 'Retención IRPF', :irpf),
-      (:idNomina, 'otras', 'Otras deducciones', :otras)`,
-    {
-      idNomina: nominaId,
-      ss: calculo.seguridad_social.trabajador,
-      irpf: calculo.irpf.cuota_mensual,
-      otras: calculo.otras_deducciones,
-    },
-  );
+    const deducciones = [
+      ['ss', 'Cotizaciones Seguridad Social (trabajador)', calculo.seguridad_social.trabajador],
+      ['irpf', 'Retención IRPF', calculo.irpf.cuota_mensual],
+      ['otras', 'Otras deducciones', calculo.otras_deducciones],
+    ] as const;
+    for (const [tipoDeduccion, descripcion, importe] of deducciones) {
+      await insertWithId(conn, 'deducciones', 'id_deduccion', {
+        id_nomina: nominaId,
+        tipo: tipoDeduccion,
+        descripcion,
+        importe,
+      });
+    }
 
-  return { id_nomina: nominaId };
+    return { id_nomina: nominaId };
+  });
 }
 
 function httpError(res: { status: (code: number) => { json: (body: unknown) => void } }, error: unknown) {
