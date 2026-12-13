@@ -1,13 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useSettings } from '@/context/SettingsContext';
+import { money } from '@/lib/format';
 import { AppText } from './AppText';
 
-function money(value: number) {
-  return `${value.toFixed(2)} €`;
-}
-
 type Props = {
+  formula?: string;
   bruto: number;
   neto: number;
   totalDeducciones?: number;
@@ -15,14 +13,19 @@ type Props = {
   avisos?: string[];
 };
 
-export function ResultCard({ bruto, neto, totalDeducciones, extra, avisos }: Props) {
+export function ResultCard({ formula, bruto, neto, totalDeducciones, extra, avisos }: Props) {
   const { colors } = useSettings();
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <AppText variant="subtitle">Resultado</AppText>
+      {formula ? (
+        <AppText variant="subtitle" style={{ color: colors.primary }}>
+          {formula}
+        </AppText>
+      ) : null}
       <View style={styles.row}>
-        <AppText variant="muted">Bruto</AppText>
+        <AppText variant="muted">Salario bruto</AppText>
         <AppText>{money(bruto)}</AppText>
       </View>
       {totalDeducciones != null ? (
@@ -38,7 +41,7 @@ export function ResultCard({ bruto, neto, totalDeducciones, extra, avisos }: Pro
         </View>
       ))}
       <View style={[styles.neto, { borderTopColor: colors.border }]}>
-        <AppText variant="subtitle">Neto</AppText>
+        <AppText variant="subtitle">Neto estimado</AppText>
         <AppText variant="subtitle" style={{ color: colors.primary }}>
           {money(neto)}
         </AppText>

@@ -17,6 +17,7 @@ type AuthContextValue = {
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (nombre: string, email: string, password: string) => Promise<void>;
+  updateAccount: (data: { nombre?: string; email?: string; password?: string }) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -66,6 +67,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: { nombre, email, password },
         });
         await persist(data.token, data.usuario);
+      },
+      updateAccount: async (data) => {
+        if (!token) throw new Error('Inicia sesión para continuar');
+        const usuario = await api<Usuario>('/api/auth/me', {
+          method: 'PUT',
+          token,
+          body: data,
+        });
+        setUser(usuario);
       },
       logout: async () => {
         setUser(null);

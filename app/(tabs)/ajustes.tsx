@@ -3,9 +3,8 @@ import { Switch, View } from 'react-native';
 import { AppScreen } from '@/components/ui/AppScreen';
 import { AppText } from '@/components/ui/AppText';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
-import { useSettings } from '@/context/SettingsContext';
-import { getApiBaseUrl } from '@/lib/api';
 import type { FontSizeId } from '@/constants/theme';
+import { useSettings } from '@/context/SettingsContext';
 
 export default function AjustesScreen() {
   const { darkMode, setDarkMode, fontSize, setFontSize, colors } = useSettings();
@@ -51,7 +50,6 @@ export default function AjustesScreen() {
       <AppText variant="muted">
         Texto de ejemplo con el tamaño elegido. Debe leerse bien en el móvil y en la web.
       </AppText>
-      <AppText variant="muted">API: {getApiBaseUrl()}</AppText>
     </AppScreen>
   );
 }

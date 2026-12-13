@@ -28,6 +28,7 @@ export default function CuentaScreen() {
         </AppText>
       </View>
       <AppButton label="Cálculo preciso" onPress={() => router.push('/nomina')} />
+      <AppButton label="Historial de cálculos" variant="secondary" onPress={() => router.push('/historial')} />
       <AppButton label="Perfil fiscal y contrato" variant="secondary" onPress={() => router.push('/perfil')} />
       <AppButton label="Cerrar sesión" variant="ghost" onPress={() => logout()} />
     </AppScreen>

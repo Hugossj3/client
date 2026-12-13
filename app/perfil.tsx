@@ -8,6 +8,7 @@ import { AppText } from '@/components/ui/AppText';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { toDisplayDate, toIsoDate } from '@/lib/format';
 
 type CatalogItem = {
   id_tipo_contrato?: number;
@@ -80,7 +81,7 @@ export default function PerfilScreen() {
         const perfil = perfiles[0];
         if (perfil) {
           setPerfilId(perfil.id_perfil_fiscal ?? null);
-          setFechaNacimiento(String(perfil.fecha_nacimiento).slice(0, 10));
+          setFechaNacimiento(toDisplayDate(perfil.fecha_nacimiento));
           setSituacion(perfil.situacion_familiar);
           setDescendientes(String(perfil.numero_descendientes));
           setDiscapacidad(perfil.discapacidad ? 'si' : 'no');
@@ -93,7 +94,7 @@ export default function PerfilScreen() {
           setTipoContrato(String(contrato.id_tipo_contrato));
           setTipoJornada(String(contrato.id_tipo_jornada));
           setGrupo(String(contrato.id_grupo_cotizacion));
-          setFechaInicio(String(contrato.fecha_inicio).slice(0, 10));
+          setFechaInicio(toDisplayDate(contrato.fecha_inicio));
           setPorcentaje(String(contrato.porcentaje_jornada));
           setCategoria(contrato.categoria_profesional ?? '');
         }
@@ -113,11 +114,17 @@ export default function PerfilScreen() {
     if (!user) return;
     setError('');
     setOk('');
+    const fechaNacimientoIso = toIsoDate(fechaNacimiento);
+    const fechaInicioIso = toIsoDate(fechaInicio);
+    if (!fechaNacimientoIso || !fechaInicioIso) {
+      setError('Las fechas deben tener el formato dd-mm-aaaa. Ejemplo: 12-04-1998');
+      return;
+    }
     setLoading(true);
     try {
       const perfilBody = {
         id_usuario: user.id_usuario,
-        fecha_nacimiento: fechaNacimiento,
+        fecha_nacimiento: fechaNacimientoIso,
         situacion_familiar: situacion,
         numero_descendientes: Number(descendientes) || 0,
         discapacidad: discapacidad === 'si',
@@ -135,7 +142,7 @@ export default function PerfilScreen() {
         id_tipo_contrato: Number(tipoContrato),
         id_tipo_jornada: Number(tipoJornada),
         id_grupo_cotizacion: Number(grupo),
-        fecha_inicio: fechaInicio,
+        fecha_inicio: fechaInicioIso,
         porcentaje_jornada: Number(porcentaje.replace(',', '.')) || 100,
         categoria_profesional: categoria || null,
       };
@@ -159,10 +166,10 @@ export default function PerfilScreen() {
       subtitle="Estos datos se usan en el cálculo preciso (IRPF, jornada y grupo de cotización).">
       <AppText variant="subtitle">Perfil fiscal</AppText>
       <AppInput
-        label="Fecha de nacimiento (AAAA-MM-DD)"
+        label="Fecha de nacimiento (dd-mm-aaaa)"
         value={fechaNacimiento}
         onChangeText={setFechaNacimiento}
-        placeholder="1998-04-12"
+        placeholder="12-04-1998"
       />
       <ChoiceRow
         label="Situación familiar"
@@ -227,10 +234,10 @@ export default function PerfilScreen() {
         }))}
       />
       <AppInput
-        label="Fecha de inicio (AAAA-MM-DD)"
+        label="Fecha de inicio (dd-mm-aaaa)"
         value={fechaInicio}
         onChangeText={setFechaInicio}
-        placeholder="2026-01-01"
+        placeholder="01-01-2026"
       />
       <AppInput
         label="Porcentaje de jornada"

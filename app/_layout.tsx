@@ -45,6 +45,7 @@ function NavigationShell() {
         <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
         <Stack.Screen name="nomina" options={{ title: 'Cálculo preciso' }} />
         <Stack.Screen name="perfil" options={{ title: 'Mi perfil laboral' }} />
+        <Stack.Screen name="historial" options={{ title: 'Historial' }} />
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
