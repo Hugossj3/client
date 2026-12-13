@@ -1,4 +1,16 @@
-import mysql from 'mysql2/promise';
+import fs from 'node:fs';
+import mysql, { type SslOptions } from 'mysql2/promise';
+
+function sslConfig(): SslOptions | undefined {
+  if (process.env.DB_SSL !== 'true') return undefined;
+
+  const caPath = process.env.DB_SSL_CA;
+  return {
+    minVersion: 'TLSv1.2',
+    rejectUnauthorized: true,
+    ...(caPath ? { ca: fs.readFileSync(caPath) } : {}),
+  };
+}
 
 export const pool = mysql.createPool({
   host: process.env.DB_HOST ?? 'localhost',
@@ -6,6 +18,7 @@ export const pool = mysql.createPool({
   user: process.env.DB_USER ?? 'root',
   password: process.env.DB_PASSWORD ?? '',
   database: process.env.DB_NAME ?? 'salarioapp',
+  ssl: sslConfig(),
   waitForConnections: true,
   connectionLimit: 10,
   namedPlaceholders: true,
